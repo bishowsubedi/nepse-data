@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       probe:
-        description: "true = केही नलेखी स्रोतको निदान मात्र (पहिलो पटक यही चलाउनुहोस्)"
-        default: "true"
+        description: "true = सिर्फ परीक्षण (फाइल बन्दैन); असली फाइलका लागि false"
+        default: "false"
 
 permissions:
   contents: write
