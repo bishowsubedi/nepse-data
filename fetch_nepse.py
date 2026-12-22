@@ -113,6 +113,28 @@ def fetch_records():
     pub = [m for m in dir(n) if "price" in m.lower() and not m.startswith("_")]
     order = [c for c in CANDIDATES if hasattr(n, c)] + [m for m in pub if m not in CANDIDATES]
     notes = []
+    # मुख्य विधि: getPriceVolumeHistory(business_date) — नेप्सेको "Today's Price" (१९ फिल्ड, ५०० सम्म)।
+    # मिति दिनैपर्छ (None दिँदा "NepseInvalidClientRequest")। निदानमा आजको मिति नआए अघिल्ला कारोबार दिन पनि जाँचिन्छ।
+    if hasattr(n, "getPriceVolumeHistory"):
+        d0 = now_npt().date()
+        days = [d0]
+        if "--probe" in sys.argv:
+            d = d0
+            while len(days) < 6:
+                d -= dt.timedelta(days=1)
+                if d.weekday() not in (4, 5):
+                    days.append(d)
+        for d in days:
+            try:
+                recs = unwrap(n.getPriceVolumeHistory(d.isoformat()))
+            except Exception as e:  # noqa: BLE001
+                notes.append("getPriceVolumeHistory(%s): %s: %s" % (d, type(e).__name__, e))
+                continue
+            if recs and isinstance(recs[0], dict) and all(k in {norm(x) for x in recs[0]} for k in REQUIRED):
+                log("स्रोत विधि: getPriceVolumeHistory | मिति:", d, "| रेकर्ड:", len(recs))
+                return recs
+            notes.append("getPriceVolumeHistory(%s): %s" % (d, sorted(recs[0]) if recs and isinstance(recs[0], dict) else "खाली"))
+    order = [m for m in order if m != "getPriceVolumeHistory"]
     for name in order:
         try:
             recs = unwrap(getattr(n, name)())
