@@ -1,0 +1,51 @@
+name: nepse-daily
+
+# समय UTC मा हुन्छ। नेपाल = UTC+5:45, बजार १५:०० NPT (०९:१५ UTC) मा बन्द।
+# आइतबार–बिहीबार (cron 0-4) मात्र; तीन पटक प्रयास (स्क्रिप्ट आफैं दोहोरिएको फाइल बनाउँदैन)।
+on:
+  schedule:
+    - cron: "45 9 * * 0-4"    # १५:३० NPT
+    - cron: "30 10 * * 0-4"   # १६:१५ NPT
+    - cron: "0 12 * * 0-4"    # १७:४५ NPT
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "true = केही नलेखी स्रोतको निदान मात्र (पहिलो पटक यही चलाउनुहोस्)"
+        default: "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nepse-daily
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install NepseUnofficialApi
+        run: pip install git+https://github.com/basic-bgnr/NepseUnofficialApi
+      - name: Fetch today's price
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.probe }}" = "true" ]; then
+            python fetch_nepse.py --probe
+          else
+            python fetch_nepse.py
+          fi
+      - name: Commit new data
+        run: |
+          git config user.name "nepse-bot"
+          git config user.email "nepse-bot@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "कुनै नयाँ फाइल छैन"
+          else
+            git commit -m "NEPSE today's price $(date -u +%F)"
+            git push
+          fi
